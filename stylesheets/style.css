@@ -1,0 +1,951 @@
+/*
+ * style.css: the one stylesheet every page links to.
+ *
+ * DRAFT by Pedro so the skeleton looks like the wireframes we agreed on
+ * (black and gray boxes, red for the main action). Arnon owns this file
+ * and can change anything: colors, fonts, spacing. The class names stay the same,
+ * so the HTML doesn't have to change when the look does.
+ *
+ * Order of this file:
+ *   1. Colors       2. Basics        3. Nav bar         4. Buttons
+ *   5. Page layout  6. Forms         7. Cards and feed  8. Musicians page
+ *   9. Profile      10. Edit profile 11. Inbox          12. Footer
+ *   13. Login page  14. Phones
+ */
+
+
+/* ---------- 1. Colors ----------
+ * Custom properties (variables). Define a color once here, use it everywhere
+ * with var(--name). Changing --accent here changes every red button at once.
+ */
+:root{
+	--ink: #1C1C1C;          /* main text and strong borders */
+	--muted: #5F5F5F;        /* secondary text (dates, hints) */
+	--line: #9A9A95;         /* card borders */
+	--lineLight: #C9C9C4;    /* thin dividers */
+	--fieldBorder: #8C8C87;  /* input borders */
+	--fill: #F4F4F2;         /* placeholder boxes */
+	--hover: #F1F1EE;        /* hover / selected background */
+	--accent: #8F1D2F;       /* the red for main actions */
+	--accentTint: #FBF3F4;   /* very light red for the welcome banner */
+	--white: #FFFFFF;
+}
+
+
+/* ---------- 2. Basics ---------- */
+
+/*
+ * By default, width doesn't include padding and border, so a 220px card with 18px padding
+ * ends up 259px wide. border-box makes width mean the whole box, which is easier to reason about.
+ */
+*, *::before, *::after{
+	box-sizing: border-box;
+}
+body{
+	margin: 0;
+	font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	color: var(--ink);
+	background-color: var(--white);
+	line-height: 1.5;
+}
+h1, h2, h3{
+	margin: 0;
+	line-height: 1.2;
+}
+h1{ font-size: 30px; }
+h2{ font-size: 19px; }
+h3{ font-size: 16px; }
+/* Paragraph spacing comes from the "gap" on the boxes around them instead of margins */
+p{ margin: 0; }
+
+a{ color: var(--ink); }
+a:hover{ color: var(--accent); }
+
+/* Keyboard users see a clear outline on whatever they tabbed to */
+:focus-visible{
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.muted{ color: var(--muted); }
+.hint{ color: var(--muted); font-size: 14px; }
+.lead{ font-size: 17px; font-weight: 600; }
+.red{ color: var(--accent); }   /* the * on required fields, same class name as our class code */
+
+/* Hidden on screen but still read by screen readers */
+.visuallyHidden{
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+
+/* ---------- 3. Nav bar ----------
+ * Same ids/classes as the class nav (#nav, .navLi, .navA, .active).
+ * The class version uses float: left; here we use flexbox, which lines the items up
+ * the same way and also lets one item push the rest to the right (.navRight).
+ */
+#siteHeader{
+	position: sticky;   /* stays at the top while you scroll, like the class nav */
+	top: 0;
+	z-index: 10;        /* stays above the page content */
+	background-color: var(--white);
+	border-bottom: 1.5px solid var(--ink);
+}
+#nav{
+	list-style-type: none;
+	margin: 0 auto;
+	padding: 8px 24px;
+	max-width: 1120px;
+	box-sizing: border-box;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+}
+.navA{
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;       /* big enough to tap on a phone */
+	padding: 0 10px;
+	color: var(--ink);
+	text-decoration: none;
+}
+.navA:hover{
+	background-color: var(--hover);
+	color: var(--ink);
+}
+.navA.active{
+	font-weight: 700;
+	text-decoration: underline;
+}
+.navBrand .navA{
+	font-size: 18px;
+	font-weight: 700;
+	margin-right: 12px;
+}
+.navRight{ margin-left: auto; }
+
+.logoBox{
+	width: 32px;
+	height: 32px;
+	border: 1.5px solid var(--ink);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 12px;
+}
+.badge{
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--white);
+	background-color: var(--accent);
+	border-radius: 999px;
+	padding: 1px 7px;
+}
+.avatarSmall{
+	width: 36px;
+	height: 36px;
+	flex: 0 0 auto;
+	border: 1.5px solid var(--ink);
+	border-radius: 999px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 12px;
+	font-weight: 700;
+	background-color: var(--white);
+}
+
+
+/* ---------- 4. Buttons ----------
+ * .btn works on <a>, <button> and <input type="submit"> so they all look the same.
+ */
+.btn{
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 0 16px;
+	border: 1.5px solid var(--ink);
+	border-radius: 4px;
+	background-color: var(--white);
+	color: var(--ink);
+	font: inherit;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+	box-sizing: border-box;
+}
+.btn:hover{
+	background-color: var(--hover);
+	color: var(--ink);
+}
+.btnPrimary{
+	background-color: var(--accent);
+	border-color: var(--accent);
+	color: var(--white);
+}
+.btnPrimary:hover{
+	background-color: #6B1422;
+	color: var(--white);
+}
+.btnDashed{ border-style: dashed; }
+.btnLarge{
+	min-height: 52px;
+	padding: 0 32px;
+	font-size: 18px;
+}
+
+
+/* ---------- 5. Page layout ---------- */
+
+/* Centered column for the page content. Children stack with a 20px gap. */
+.page{
+	max-width: 1120px;
+	margin: 0 auto;
+	padding: 32px 24px 48px;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+.page.narrow{ max-width: 760px; }   /* feed and forms read better in a narrower column */
+
+/* Heading on the left, something else on the right */
+.pageHead{
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 12px;
+}
+.inlineFields{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+/*
+ * Two columns: a narrow sidebar and a wide main column.
+ * flex-wrap lets them stack on small screens. The 999 flex-grow means the main
+ * column takes almost all the extra space, and the sidebar stays near 240px.
+ */
+.withSidebar{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 24px;
+	align-items: flex-start;
+}
+.withSidebar > .sidebar{ flex: 1 1 240px; }
+.withSidebar > .results,
+.withSidebar > .mainColumn{
+	flex: 999 1 520px;
+	min-width: 0;   /* lets the column shrink instead of overflowing */
+}
+.mainColumn{
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+/* A horizontal line of fields that wraps on small screens */
+.row{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 12px;
+}
+/* A vertical stack with even spacing (used on forms) */
+.stack{
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+.formActions{
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 12px;
+}
+.formActions.start{ justify-content: flex-start; }
+
+.backLink{
+	align-self: flex-start;
+	font-size: 14px;
+}
+
+
+/* ---------- 6. Forms ---------- */
+
+/* A label above its input */
+.field{
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.field label{
+	font-size: 14px;
+	font-weight: 600;
+}
+/* Inside a row, fields share the width and wrap when there isn't room */
+.row .field,
+.filters .field,
+.inlineFields .field{
+	flex: 1 1 180px;
+}
+.row .field.grow{ flex: 2 1 220px; }
+.grow{ flex-grow: 1; }
+.field.short{ max-width: 320px; }
+
+/* Text boxes, dropdowns and text areas all share one look */
+input[type="text"],
+input[type="search"],
+input[type="url"],
+input[type="email"],
+input[type="date"],
+input[type="time"],
+input[type="number"],
+input[type="file"],
+select,
+textarea{
+	font: inherit;
+	color: var(--ink);
+	background-color: var(--white);
+	border: 1px solid var(--fieldBorder);
+	border-radius: 4px;
+	padding: 10px 12px;
+	min-height: 44px;
+	width: 100%;
+	box-sizing: border-box;
+}
+/* Red border once someone has typed something invalid (like a wrong Instagram link) */
+input:user-invalid,
+textarea:user-invalid,
+select:user-invalid{
+	border-color: var(--accent);
+}
+/* Checkboxes and radio buttons use the accent color when ticked */
+input[type="checkbox"],
+input[type="radio"]{
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	accent-color: var(--accent);
+}
+
+/* The filter bar on the home feed */
+.filters{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 10px;
+}
+
+/* Fieldsets have no border by default; .card or .inner adds one */
+fieldset{
+	border: 0;
+	margin: 0;
+	padding: 0;
+	min-width: 0;
+}
+legend{
+	padding: 0;
+	margin-bottom: 8px;
+	font-size: 15px;
+	font-weight: 700;
+}
+fieldset.card,
+fieldset.inner{
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+fieldset.card > legend{
+	padding: 0 6px;
+	margin-bottom: 0;
+	font-size: 17px;
+}
+fieldset.inner{
+	border: 1.5px dashed var(--ink);
+	border-radius: 6px;
+	padding: 14px 16px 16px;
+}
+fieldset.inner > legend{ padding: 0 6px; }
+
+/* A checkbox or radio next to its text */
+.check{
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+	font-size: 14px;
+}
+
+/* Big radio boxes on the new post form */
+.choiceRow{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.choice{
+	flex: 1 1 180px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 48px;
+	padding: 0 14px;
+	border: 1px solid var(--fieldBorder);
+	border-radius: 4px;
+	cursor: pointer;
+}
+/* :has() = "a .choice that contains a checked input" gets a thicker border */
+.choice:has(input:checked){
+	border: 2px solid var(--ink);
+}
+
+/* Label on the left, link box on the right (wraps on phones) */
+.linkRow{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+}
+.linkRow label{
+	flex: 0 0 110px;
+	font-size: 14px;
+	font-weight: 600;
+}
+.linkRow input{
+	flex: 1 1 280px;
+	width: auto;
+	min-width: 0;
+}
+
+
+/* ---------- 7. Cards and feed ---------- */
+
+/* The basic box. Content inside stacks with a 12px gap. */
+.card{
+	border: 1.5px solid var(--line);
+	border-radius: 6px;
+	padding: 18px;
+	background-color: var(--white);
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.card.highlight{ border: 2px solid var(--ink); }
+/* Buttons inside a card keep their own width instead of stretching */
+.card > .btn{ align-self: flex-start; }
+
+/* Tabs on the home feed */
+.tabs{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	border-bottom: 1.5px solid var(--lineLight);
+}
+.tab{
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 14px;
+	color: #4A4A4A;
+	text-decoration: none;
+	border-bottom: 3px solid transparent;
+	margin-bottom: -1.5px;   /* sits on top of the tabs' bottom line */
+}
+.tab.active{
+	color: var(--ink);
+	font-weight: 700;
+	border-bottom-color: var(--ink);
+}
+
+#feed{
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+/* The row with the avatar, name, time and tag at the top of a post */
+.cardTop{
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 14px;
+}
+.cardTop a{ font-weight: 600; }
+.tag{
+	margin-left: auto;   /* pushes the tag to the right end of the row */
+	font-size: 12px;
+	font-weight: 600;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	padding: 2px 8px;
+	white-space: nowrap;
+}
+.card h2 a{ text-decoration: none; }
+.card h2 a:hover{ text-decoration: underline; }
+
+/* "Looking for / Genre / Level" in one line that wraps */
+.facts{
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+	font-size: 14px;
+}
+
+/* Event cards: date box, info, RSVP button side by side */
+.card.event{
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 16px;
+	border: 2px solid var(--ink);
+}
+.dateBox{
+	width: 64px;
+	height: 64px;
+	flex: 0 0 auto;
+	border: 1.5px solid var(--ink);
+	border-radius: 4px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	line-height: 1.1;
+}
+.dateBox .month{ font-size: 13px; font-weight: 700; }
+.dateBox .day{ font-size: 24px; font-weight: 700; }
+.eventInfo{
+	flex: 1 1 260px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.eventInfo .tag{
+	margin-left: 8px;
+	vertical-align: middle;
+}
+
+.loadMore{
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+}
+
+/*
+ * Placeholder box with an X through it, like the wireframes.
+ * The two linear-gradients each draw one diagonal line.
+ */
+.imgPlaceholder,
+.embedPlaceholder{
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	padding: 0 12px;
+	font-size: 13px;
+	color: #4A4A4A;
+	border: 1.5px solid var(--line);
+	background:
+		linear-gradient(to top right, transparent calc(50% - 1px), var(--lineLight) calc(50% - 1px), var(--lineLight) calc(50% + 1px), transparent calc(50% + 1px)),
+		linear-gradient(to bottom right, transparent calc(50% - 1px), var(--lineLight) calc(50% - 1px), var(--lineLight) calc(50% + 1px), transparent calc(50% + 1px)),
+		var(--fill);
+}
+.imgPlaceholder{ height: 130px; }
+.embedPlaceholder{ min-height: 140px; font-size: 14px; }
+.imgPlaceholder.round{ border-radius: 999px; padding: 0; }
+.avatarLarge{ width: 132px; height: 132px; flex: 0 0 auto; }
+.avatarMedium{ width: 96px; height: 96px; flex: 0 0 auto; }
+
+
+/* ---------- 8. Musicians page ---------- */
+
+/* Cards that wrap onto new rows: each is at least 220px wide */
+.cardGrid{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+}
+.cardGrid > .card{ flex: 1 1 220px; }
+.musicianCard{ gap: 6px; }
+.musicianCard .imgPlaceholder{ margin-bottom: 6px; }
+.musicianCard > .btn{
+	align-self: stretch;   /* full-width button at the bottom of the card */
+	margin-top: auto;      /* pushes it to the bottom so buttons line up across cards */
+}
+
+.results{
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+.sidebar fieldset{ display: flex; flex-direction: column; gap: 2px; }
+.sidebar .btn{ align-self: stretch; }
+
+.pagination{
+	display: flex;
+	justify-content: center;
+	gap: 8px;
+}
+.pagination .btn{ min-width: 44px; }
+.pagination .btn.active{ border-width: 2.5px; }
+
+
+/* ---------- 9. Profile ---------- */
+.profileHead{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 20px 28px;
+}
+.profileName{
+	flex: 1 1 300px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.actions{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.card.linksRow{
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 14px;
+}
+.linksRow h2{ font-size: 15px; }
+
+/* Rounded "pill" links and checkboxes */
+.chipList{
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.chip{
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 0 14px;
+	border: 1px solid var(--fieldBorder);
+	border-radius: 999px;
+	font-size: 14px;
+	color: var(--ink);
+	text-decoration: none;
+	box-sizing: border-box;
+}
+a.chip{ font-weight: 600; border-color: var(--ink); }
+a.chip:hover{ background-color: var(--hover); }
+.chip:has(input:checked){ border: 2px solid var(--ink); }
+
+.plainList{
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.listRow{
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 12px 14px;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	text-decoration: none;
+	font-weight: 600;
+}
+
+/* Label/value pairs: small gray label above the value */
+.glance{
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.glance dt{
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--muted);
+}
+.glance dd{
+	margin: 0 0 8px;
+	font-size: 15px;
+}
+
+/* Little boxes for the post's details */
+.detailBoxes{
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.detailBoxes > div{
+	flex: 1 1 150px;
+	border: 1px solid var(--lineLight);
+	border-radius: 4px;
+	padding: 10px 12px;
+}
+.detailBoxes dt{
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--muted);
+}
+.detailBoxes dd{
+	margin: 0;
+	font-weight: 600;
+}
+
+
+/* ---------- 10. Edit profile ---------- */
+
+/* Welcome message on the first login */
+.banner{
+	border: 2px solid var(--accent);
+	border-radius: 6px;
+	padding: 18px 20px;
+	background-color: var(--accentTint);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.bannerTitle{
+	font-size: 18px;
+	font-weight: 700;
+}
+
+/* The availability table scrolls sideways on narrow phones */
+.tableScroll{ overflow-x: auto; }
+.availability{
+	width: 100%;
+	min-width: 440px;
+	border-collapse: collapse;
+	font-size: 14px;
+}
+.availability caption{
+	text-align: left;
+	color: var(--muted);
+	padding-bottom: 8px;
+}
+.availability th,
+.availability td{
+	border: 1px solid var(--lineLight);
+	padding: 8px;
+	text-align: center;
+}
+.availability tbody th{ text-align: left; }
+
+
+/* ---------- 11. Inbox ---------- */
+.card.inbox{
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 0;
+	padding: 0;
+	overflow: hidden;
+}
+.inboxList{
+	flex: 1 1 280px;
+	border-right: 1.5px solid var(--line);
+}
+.listHeading{
+	font-size: 15px;
+	padding: 14px 16px;
+	border-bottom: 1px solid var(--lineLight);
+}
+.request{
+	padding: 14px 16px;
+	border-bottom: 1px solid var(--lineLight);
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.requestButtons{
+	display: flex;
+	gap: 8px;
+}
+.conversation{
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 14px 16px;
+	text-decoration: none;
+}
+.conversation.selected{ background-color: var(--hover); }
+
+.thread{
+	flex: 999 1 420px;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+.threadHead{
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	padding: 14px 18px;
+	border-bottom: 1px solid var(--lineLight);
+}
+.messages{
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 18px;
+	min-height: 220px;
+}
+/* Speech bubbles: theirs on the left, yours (.mine) on the right */
+.msg{
+	align-self: flex-start;
+	max-width: 70%;
+	border: 1.5px solid var(--line);
+	border-radius: 10px;
+	padding: 10px 14px;
+}
+.msg.mine{
+	align-self: flex-end;
+	background-color: var(--hover);
+}
+.messageForm{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 10px;
+	padding: 14px 18px;
+	border-top: 1px solid var(--lineLight);
+}
+.messageForm .field{ flex: 1 1 280px; }
+
+
+/* ---------- 12. Footer ---------- */
+#siteFooter{
+	max-width: 1120px;
+	margin: 0 auto;
+	padding: 20px 24px 32px;
+	box-sizing: border-box;
+	border-top: 1px solid var(--lineLight);
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 14px;
+	color: var(--muted);
+}
+#siteFooter a{
+	color: var(--muted);
+	margin-left: 16px;
+}
+
+
+/* ---------- 13. Login page ----------
+ * Copies the layout of the SCU login page: white logo bar, beige background,
+ * gray card, red button. Only used on login.php (body class="loginPage").
+ */
+body.loginPage{ background-color: #EBE8E3; }
+.loginHeader{
+	background-color: var(--white);
+	border-bottom: 1px solid #D4D0CA;
+	padding: 28px 24px;
+	display: flex;
+	justify-content: center;
+}
+.loginLogo{
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	color: var(--accent);
+	text-decoration: none;
+}
+.loginShield{
+	width: 56px;
+	height: 64px;
+	border: 2px solid var(--accent);
+	border-radius: 4px 4px 28px 28px;   /* rounded bottom = shield shape */
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 18px;
+	font-weight: 700;
+}
+.loginWordmark{
+	display: flex;
+	flex-direction: column;
+	line-height: 1.1;
+}
+.loginName{
+	font-family: Georgia, "Times New Roman", serif;
+	font-size: 34px;
+	font-weight: 700;
+}
+.loginTagline{
+	font-size: 13px;
+	letter-spacing: 0.35em;
+	text-transform: uppercase;   /* matches the spaced-out "UNIVERSITY" on the SCU logo */
+}
+.loginMain{
+	max-width: 620px;
+	margin: 0 auto;
+	padding: 32px 24px 0;
+	display: flex;
+	flex-direction: column;
+	gap: 32px;
+}
+.loginCard{
+	background-color: #DAD3CD;
+	padding: 40px 32px;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	font-size: 17px;
+}
+.loginCard .btn{ align-self: flex-start; }
+.loginCard .hint{ color: #4A4A4A; }
+.loginHelp{
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.loginHelp h2{ font-size: 22px; }
+.loginHelp a{ color: var(--accent); }
+body.loginPage #siteFooter{
+	max-width: 620px;
+	margin-top: 32px;
+	border-top-color: #D4D0CA;
+}
+
+
+/* ---------- 14. Phones ----------
+ * @media rules only apply when the condition is true.
+ * Under 700px wide: less padding, smaller headings, inbox columns stack.
+ */
+@media (max-width: 700px){
+	.page{ padding: 20px 16px 32px; }
+	h1{ font-size: 26px; }
+	#nav{ padding: 6px 12px; }
+	.navRight{ margin-left: 0; }
+	.inboxList{
+		border-right: 0;
+		border-bottom: 1.5px solid var(--line);
+	}
+	.msg{ max-width: 85%; }
+	.loginCard{ padding: 28px 20px; }
+}
