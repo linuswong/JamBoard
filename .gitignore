@@ -1,1 +1,7 @@
 .DS_Store
+/vendor/
+/.env
+/.env.*
+!/.env.example
+*.sqlite
+*.sqlite-*

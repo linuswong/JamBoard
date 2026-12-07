@@ -1,3 +1,7 @@
+<?php
+require_once __DIR__ . '/app/session.php';
+$user = requireUser();
+?>
 <!DOCTYPE html>
 <!--
 	profile.php: one musician's public profile.

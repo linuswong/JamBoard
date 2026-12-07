@@ -1,3 +1,7 @@
+<?php
+require_once __DIR__ . '/app/session.php';
+$user = requireUser();
+?>
 <!DOCTYPE html>
 <!--
 	musicians.php: browse every SCU musician who finished their profile.

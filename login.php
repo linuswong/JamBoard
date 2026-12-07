@@ -1,11 +1,22 @@
+<?php
+require_once __DIR__ . '/app/google.php';
+
+header('Cache-Control: no-store');
+if (currentUser() !== null) {
+	redirectTo('index.php');
+}
+$googleReady = googleConfiguration() !== null;
+$loginError = match (inputText($_GET, 'error')) {
+	'scu' => 'Choose your university-managed SCU Google account.',
+	'signin' => 'Jam Board could not sign you in. Try again with your SCU account.',
+	default => '',
+};
+?>
 <!DOCTYPE html>
 <!--
 	login.php: the first page people see.
 
-	There is no "create account" page. Students log in with their SCU account,
-	and their first login creates their Jam Board profile.
-	The layout copies the SCU login page (logo bar, gray card, red button),
-	but it says Jam Board and never asks for a password itself.
+	SCU users sign in with Google. Their first sign-in creates a Jam Board account.
 
 	No nav bar here, because you're not logged in yet.
 -->
@@ -33,14 +44,15 @@
 		<main class="loginMain">
 			<section class="loginCard" aria-labelledby="loginTitle">
 				<h1 id="loginTitle">Log in to Jam Board</h1>
-				<p>Jam Board is for SCU students. Log in with the same SCU account you use for Camino and Gmail.</p>
-
-				<!--
-					This is a link, not a form, because we don't collect a username or password.
-					Linus: point it to auth-start.php, which sends the student to the SCU login page.
-					For this draft it goes straight to the first-login profile setup so we can click through.
-				-->
-				<a class="btn btnPrimary btnLarge" href="edit-profile.php?welcome=1">Log in with your SCU account</a>
+				<p>Jam Board is for SCU students, faculty, and staff. Use your university-managed Google account.</p>
+				<?php if ($loginError !== '') { ?>
+					<p class="banner" role="alert"><?= escape($loginError) ?></p>
+				<?php } ?>
+				<?php if ($googleReady) { ?>
+					<a class="btn btnPrimary btnLarge" href="auth-start.php">Log in with your SCU account</a>
+				<?php } else { ?>
+					<p class="banner" role="status">Google sign-in needs to be configured on this server.</p>
+				<?php } ?>
 
 				<p class="hint">You'll enter your SCU username and password on the SCU login page, then come right back here. Jam Board never sees your password.</p>
 			</section>
