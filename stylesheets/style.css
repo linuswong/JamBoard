@@ -366,9 +366,16 @@ fieldset.inner{
 	flex-direction: column;
 	gap: 14px;
 }
-fieldset.card > legend{
-	padding: 0 6px;
+/* Browsers draw a legend on top of the fieldset's border.
+   Floating it puts it inside the box, as the first row, like a card heading. */
+fieldset.card > legend,
+fieldset.inner > legend{
+	float: left;
+	width: 100%;
+	padding: 0;
 	margin-bottom: 0;
+}
+fieldset.card > legend{
 	font-size: 17px;
 }
 fieldset.inner{
@@ -376,7 +383,6 @@ fieldset.inner{
 	border-radius: 6px;
 	padding: 14px 16px 16px;
 }
-fieldset.inner > legend{ padding: 0 6px; }
 
 /* A checkbox or radio next to its text */
 .check{

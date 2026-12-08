@@ -57,6 +57,7 @@ It has 8 pages, not the 9 in the proposal, because of what we decided after the 
 | `post.php` | Read a post, reply to its author, or RSVP to an event |
 | `inbox.php` | Requests (accept / decline) and messages |
 | `rss.php?instrument=bass` | Subscribe to wanted posts for an instrument |
+| `about.php` | Project overview, who it's for, and the team (public, linked from the footer) |
 
 ## How to open it
 
@@ -73,6 +74,14 @@ It has 8 pages, not the 9 in the proposal, because of what we decided after the 
 4. Open `http://localhost:8000/login.php` and sign in with your SCU Google account.
 
 On Windows you can also enable the extensions for a single run with `php -d extension=openssl -d extension=pdo_pgsql -S localhost:8000 router.php`. Git ignores the real `.env` file. PHP reads `KEY=value` lines, with double quotes around values containing spaces or semicolons. Environment variables take precedence.
+
+**macOS without a working `php`:** Homebrew no longer ships prebuilt PHP for older macOS versions and tries to compile it from source. If you have [MAMP](https://www.mamp.info/), use its PHP binary directly. It already includes `openssl` and `pdo_pgsql`. You don't need to start the MAMP servers.
+
+```bash
+/Applications/MAMP/bin/php/php8.4.27/bin/php -S localhost:8000 router.php
+```
+
+Run `ls /Applications/MAMP/bin/php/` to see which versions you have. Any 8.2 or later works.
 
 ### Set up your own credentials
 
@@ -108,15 +117,35 @@ For an existing Supabase database, apply [`002-profile-preferences.postgres.sql`
 
 ```
 jamboard/
-  login.php  index.php  musicians.php  profile.php
-  edit-profile.php  new-post.php  post.php  inbox.php
-  nav.php              shared nav bar (included on every page after login)
-  footer.php           shared footer
+  router.php           local dev server router (only listed pages and assets are served)
+  .env                 team secrets (git-ignored); copy .env.example to start
+  Pages
+    login.php  index.php  musicians.php  profile.php
+    edit-profile.php  new-post.php  post.php  inbox.php
+    rss.php            public RSS feed of wanted posts per instrument
+    about.php          public About page (team bios are in the $team array)
+  Form handlers (POST only, CSRF-checked)
+    auth-start.php  auth-callback.php  logout.php
+    rsvp.php  send-request.php  save-musician.php
+    photo.php          serves profile photos to signed-in users
+  Shared includes
+    nav.php            nav bar with inbox badge (every page after login)
+    footer.php         shared footer
+  app/                 back end, never served directly
+    config.php         reads settings from env vars or .env
+    database.php       PDO connection to Supabase PostgreSQL
+    session.php        sessions, CSRF, escaping, input helpers
+    google.php         SCU Google sign-in
+    board.php          posts, profiles, match scoring
+    people.php         musician directory, links, embeds, photos
+    events.php         event dates and RSVP transaction
+    contact.php        contact requests and messages
+    rsvp-form.php      RSVP button partial
+    schema.postgres.sql, migrations/, certs/
   stylesheets/
-    style.css          the one stylesheet (draft, Arnon owns it)
+    style.css          the one stylesheet (Arnon owns it)
   scripts/
     main.js            show/hide event fields, "+ Add another" instrument
-  README.md
 ```
 
 ## How it follows our class code

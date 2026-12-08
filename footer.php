@@ -9,5 +9,5 @@
 ?>
 <footer id="siteFooter">
 	<p>Jam Board, a CSEN 161 class project for SCU musicians. Copyright &copy; <?php echo date("Y"); ?></p>
-	<p><a href="#">Safety tips</a> <a href="#">About</a></p>
+	<p><a href="#">Safety tips</a> <a href="about.php">About</a></p>
 </footer>

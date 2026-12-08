@@ -12,7 +12,7 @@ $pages = [
     '/login.php', '/auth-start.php', '/auth-callback.php', '/logout.php',
     '/index.php', '/edit-profile.php', '/new-post.php', '/post.php',
     '/musicians.php', '/profile.php', '/inbox.php', '/photo.php',
-    '/send-request.php', '/save-musician.php', '/rsvp.php', '/rss.php',
+    '/send-request.php', '/save-musician.php', '/rsvp.php', '/rss.php', '/about.php',
 ];
 if (in_array($path, $pages, true)
     || (is_string($path) && preg_match('~^/(?:stylesheets|scripts)/[a-zA-Z0-9_-]+\.(?:css|js)$~D', $path))) {
