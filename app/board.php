@@ -15,6 +15,7 @@ const GENRES = [
 const COMMITMENTS = [
     'one_time' => 'One-time jam', 'casual' => 'Casual', 'weekly' => 'Weekly practice', 'gigging' => 'Gigging band',
 ];
+const POST_TYPES = ['wanted' => 'Musicians wanted', 'available' => 'Musicians available', 'event' => 'Event'];
 
 function optionList(array $options, string $selected): void
 {
@@ -24,11 +25,8 @@ function optionList(array $options, string $selected): void
     }
 }
 
-function profilePreferences(int $userId): array
+function decodePreferences(array $profile): array
 {
-    $statement = database()->prepare('SELECT instruments, genres FROM users WHERE id = ?');
-    $statement->execute([$userId]);
-    $profile = $statement->fetch();
     $instruments = json_decode($profile['instruments'] ?? '{}', true, 512, JSON_THROW_ON_ERROR);
     $genres = json_decode($profile['genres'] ?? '[]', true, 512, JSON_THROW_ON_ERROR);
     ksort($instruments);
@@ -36,63 +34,75 @@ function profilePreferences(int $userId): array
     return ['instruments' => $instruments, 'genres' => $genres];
 }
 
-function saveProfile(int $userId, string $year, string $bio, array $instruments, array $genres): void
+function saveProfile(int $userId, string $year, string $bio, array $instruments, array $genres, ?array $details = null, ?array $photo = null): void
 {
-    $update = database()->prepare('UPDATE users
-        SET class_year = ?, bio = ?, instruments = ?, genres = ?, profile_saved = 1 WHERE id = ?');
+    $update = database()->prepare('UPDATE users SET class_year = ?, bio = ?, instruments = ?, genres = ?,
+        profile_details = COALESCE(?, profile_details), photo = COALESCE(?, photo),
+        photo_type = COALESCE(?, photo_type), profile_saved = 1 WHERE id = ?');
     $update->execute([
         $year,
         $bio,
         json_encode((object) $instruments, JSON_THROW_ON_ERROR),
         json_encode(array_values($genres), JSON_THROW_ON_ERROR),
+        $details === null ? null : json_encode((object) $details, JSON_THROW_ON_ERROR),
+        $photo['data'] ?? null,
+        $photo['type'] ?? null,
         $userId,
     ]);
 }
 
-function saveWantedPost(int $authorId, array $post): int
+function createBoardPost(int $authorId, array $post): int
 {
     $statement = database()->prepare(
-        'INSERT INTO wanted_posts (author_id, title, description, instrument, min_level, genre, commitment)
-         VALUES (:author_id, :title, :description, :instrument, :min_level, :genre, :commitment)
+        'INSERT INTO wanted_posts (author_id, title, description, instrument, min_level, genre, commitment, type, event_at, event_place, event_capacity, clip)
+         VALUES (:author_id, :title, :description, :instrument, :min_level, :genre, :commitment, :type, :event_at, :event_place, :event_capacity, :clip)
          RETURNING id'
     );
-    $statement->execute(['author_id' => $authorId] + $post);
+    $statement->execute(['author_id' => $authorId] + $post + [
+        'type' => 'wanted', 'event_at' => null, 'event_place' => '', 'event_capacity' => null, 'clip' => '',
+    ]);
     return (int) $statement->fetchColumn();
 }
 
-const WANTED_POST_SELECT = 'SELECT wanted_posts.*, users.name AS author
+const BOARD_POST_SELECT = 'SELECT wanted_posts.*, users.name AS author
     FROM wanted_posts JOIN users ON users.id = wanted_posts.author_id';
 
-function wantedPost(int $id): ?array
+function boardPost(int $id): ?array
 {
-    $statement = database()->prepare(WANTED_POST_SELECT . ' WHERE wanted_posts.id = ?');
+    $statement = database()->prepare(BOARD_POST_SELECT . ' WHERE wanted_posts.id = ?');
     $statement->execute([$id]);
     return $statement->fetch() ?: null;
 }
 
-function wantedPosts(string $instrument, string $genre): array
+function boardPosts(string $instrument = '', string $genre = '', string $type = '', string $level = '', ?int $authorId = null, ?int $limit = null): array
 {
     $filters = [];
     $parameters = [];
-    if ($instrument !== '') {
-        $filters[] = 'wanted_posts.instrument = :instrument';
-        $parameters['instrument'] = $instrument;
+    $columns = ['instrument' => $instrument, 'genre' => $genre, 'type' => $type, 'min_level' => $level, 'author_id' => $authorId];
+    foreach ($columns as $column => $value) {
+        if ($value !== '' && $value !== null) {
+            $filters[] = "wanted_posts.{$column} = ?";
+            $parameters[] = $value;
+        }
     }
-    if ($genre !== '') {
-        $filters[] = 'wanted_posts.genre = :genre';
-        $parameters['genre'] = $genre;
-    }
-    $sql = WANTED_POST_SELECT;
+    $sql = BOARD_POST_SELECT;
     if ($filters !== []) {
         $sql .= ' WHERE ' . implode(' AND ', $filters);
     }
-    $statement = database()->prepare($sql . ' ORDER BY wanted_posts.created_at DESC, wanted_posts.id DESC');
+    $sql .= ' ORDER BY wanted_posts.created_at DESC, wanted_posts.id DESC';
+    if ($limit !== null) {
+        $sql .= ' LIMIT ' . max(1, $limit);
+    }
+    $statement = database()->prepare($sql);
     $statement->execute($parameters);
     return $statement->fetchAll();
 }
 
 function wantedMatchScore(array $post, array $profile): int
 {
+    if (($post['type'] ?? 'wanted') !== 'wanted') {
+        return 0;
+    }
     $level = $profile['instruments'][$post['instrument']] ?? null;
     if ($level === null) {
         return 0;

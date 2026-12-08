@@ -1,14 +1,16 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/app/board.php';
+require_once __DIR__ . '/app/people.php';
 
 $user = requireUser();
 $isFirstLogin = !$user['profile_saved'];
-$preferences = profilePreferences((int) $user['id']);
+$preferences = decodePreferences($user);
 $instruments = $preferences['instruments'];
 $genres = $preferences['genres'];
 $year = $user['class_year'];
 $bio = $user['bio'];
+$details = profileDetails($user);
+$availableTimes = availabilityOptions();
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -18,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 	if ($year !== '' && !preg_match('/\A(?:19\d{2}|20\d{2}|2100)\z/', $year)) {
 		$errors[] = 'Enter a year from 1900 to 2100, or leave it blank.';
 	}
-	if (!preg_match('/\A.{0,1000}\z/us', $bio)) {
+	if (!validText($bio, 1000)) {
 		$errors[] = 'Keep your bio to 1,000 characters or fewer.';
 	}
 
@@ -65,8 +67,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		}
 	}
 	$genres = array_values(array_unique($genres));
+	$details['looking_for'] = selectedOptions($_POST['looking_for'] ?? [], LOOKING_FOR);
+	$details['free'] = selectedOptions($_POST['free'] ?? [], $availableTimes);
+	$details['commitment'] = inputText($_POST, 'commitment');
+	if ($details['commitment'] !== '' && !isset(COMMITMENTS[$details['commitment']])) {
+		$errors[] = 'Choose a listed time commitment.';
+	}
+	$postedLinks = is_array($_POST['links'] ?? null) ? $_POST['links'] : [];
+	$details['links'] = [];
+	foreach (PROFILE_LINKS as $provider => $label) {
+		$url = inputText($postedLinks, $provider);
+		if ($url !== '') {
+			$details['links'][$provider] = $url;
+			if (!validProfileLink($provider, $url)) {
+				$errors[] = 'Enter a valid HTTPS link for ' . $label . '.';
+			}
+		}
+	}
+	$photo = null;
+	try {
+		$photo = profilePhoto($_FILES['photo'] ?? []);
+	} catch (InvalidArgumentException $failure) {
+		$errors[] = $failure->getMessage();
+	}
+	if ($photo === null && isset($_POST['remove_photo'])) {
+		$photo = ['data' => '', 'type' => ''];
+	}
 	if ($errors === []) {
-		saveProfile((int) $user['id'], $year, $bio, $instruments, $genres);
+		saveProfile((int) $user['id'], $year, $bio, $instruments, $genres, $details, $photo);
+		setNotice('Profile saved.');
 		redirectTo('index.php');
 	}
 	http_response_code(422);
@@ -98,7 +127,7 @@ $rows = $instruments ?: ['' => 'beginner'];
 					<?php } ?>
 				</ul>
 			<?php } ?>
-			<form class="stack" method="post" action="edit-profile.php">
+			<form class="stack" method="post" action="edit-profile.php" enctype="multipart/form-data">
 				<input type="hidden" name="csrf" value="<?= escape(csrfToken()) ?>"/>
 				<fieldset class="card">
 					<legend>You</legend>
@@ -106,6 +135,14 @@ $rows = $instruments ?: ['' => 'beginner'];
 						<dt>Name</dt><dd><?= escape($user['name']) ?></dd>
 						<dt>SCU email</dt><dd><?= escape($user['email']) ?></dd>
 					</dl>
+					<div class="field">
+						<label for="photo">Profile photo</label>
+						<input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp"/>
+						<p class="hint">JPG, PNG, or WebP, up to 512 KB.</p>
+						<?php if ($user['photo_type'] !== '') { ?>
+							<label class="check"><input type="checkbox" name="remove_photo" value="1"/> Remove current photo</label>
+						<?php } ?>
+					</div>
 					<div class="field short">
 						<label for="year">Class year (optional)</label>
 						<input type="number" id="year" name="year" min="1900" max="2100" value="<?= escape($year) ?>"/>
@@ -145,6 +182,43 @@ $rows = $instruments ?: ['' => 'beginner'];
 							<?php } ?>
 						</div>
 					</fieldset>
+				</fieldset>
+
+				<fieldset class="card">
+					<legend>What you're looking for</legend>
+					<div class="chipList">
+						<?php foreach (LOOKING_FOR as $value => $label) { ?>
+							<label class="chip check"><input type="checkbox" name="looking_for[]" value="<?= escape($value) ?>"<?= in_array($value, $details['looking_for'], true) ? ' checked' : '' ?>/> <?= escape($label) ?></label>
+						<?php } ?>
+					</div>
+					<div class="field short"><label for="commitment">How much time</label>
+						<select id="commitment" name="commitment"><?php optionList(['' => 'Choose a commitment'] + COMMITMENTS, $details['commitment']); ?></select>
+					</div>
+				</fieldset>
+
+				<fieldset class="card">
+					<legend>Social media and music links</legend>
+					<?php foreach (PROFILE_LINKS as $provider => $label) { ?>
+						<div class="linkRow">
+							<label for="link-<?= $provider ?>"><?= escape($label) ?></label>
+							<input id="link-<?= $provider ?>" type="url" name="links[<?= $provider ?>]" value="<?= escape($details['links'][$provider] ?? '') ?>" placeholder="https://"/>
+						</div>
+					<?php } ?>
+				</fieldset>
+
+				<fieldset class="card">
+					<legend>When you're free</legend>
+					<div class="tableScroll"><table class="availability">
+						<caption>Tick the times you can usually play</caption>
+						<thead><tr><th scope="col">Time</th><?php foreach (WEEKDAYS as $label) { ?><th scope="col"><?= substr($label, 0, 3) ?></th><?php } ?></tr></thead>
+						<tbody><?php foreach (DAY_PARTS as $part => $label) { ?>
+							<tr><th scope="row"><?= escape($label) ?></th>
+								<?php foreach (WEEKDAYS as $day => $unused) { $slot = $day . '_' . $part; ?>
+									<td><input type="checkbox" name="free[]" value="<?= $slot ?>" aria-label="<?= escape($availableTimes[$slot]) ?>"<?= in_array($slot, $details['free'], true) ? ' checked' : '' ?>/></td>
+								<?php } ?>
+							</tr>
+						<?php } ?></tbody>
+					</table></div>
 				</fieldset>
 
 				<div class="formActions">

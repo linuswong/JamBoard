@@ -36,6 +36,32 @@ function inputText(array $input, string $key): string
     return is_string($input[$key] ?? null) ? trim($input[$key]) : '';
 }
 
+function validText(string $text, int $max, int $min = 0): bool
+{
+    // Count UTF-8 characters and reject null bytes, which PostgreSQL cannot store in text.
+    return preg_match('/\A[^\x00]{' . $min . ',' . $max . '}\z/u', $text) === 1;
+}
+
+function requestId(array $input, string $key): ?int
+{
+    return filter_var(inputText($input, $key), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
+}
+
+function requireFormPost(): void
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        header('Allow: POST');
+        http_response_code(405);
+        exit;
+    }
+    requireCsrf();
+}
+
+function setNotice(string $message): void
+{
+    $_SESSION['notice'] = $message;
+}
+
 function csrfToken(): string
 {
     startJamSession();
@@ -62,7 +88,8 @@ function currentUser(): ?array
     }
 
     // Account IDs may overlap when switching databases. Check the Google identity as well.
-    $statement = database()->prepare('SELECT * FROM users WHERE id = ? AND google_subject = ?');
+    $statement = database()->prepare('SELECT id, name, email, profile_saved, class_year, bio, instruments, genres, profile_details, photo_type
+        FROM users WHERE id = ? AND google_subject = ?');
     $statement->execute([$id, $subject]);
     return $statement->fetch() ?: null;
 }

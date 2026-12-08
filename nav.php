@@ -28,6 +28,10 @@
 
 	$userName = $user['name'];
 	$userInitials = initials($userName);
+	require_once __DIR__ . '/app/contact.php';
+	$unreadCount = inboxUnreadCount((int) $user['id']);
+	$notice = $_SESSION['notice'] ?? '';
+	unset($_SESSION['notice']);
 ?>
 <header id="siteHeader">
 	<!-- Same structure as the class nav: ul#nav > li.navLi > a.navA -->
@@ -36,6 +40,8 @@
 			<a class="navA" href="index.php"><span class="logoBox" aria-hidden="true">JB</span> Jam Board</a>
 		</li>
 		<li class="navLi"><a <?php echo navLink("home", $currentPage); ?> href="index.php">Home</a></li>
+		<li class="navLi"><a <?php echo navLink("musicians", $currentPage); ?> href="musicians.php">Musicians</a></li>
+		<li class="navLi"><a <?php echo navLink("inbox", $currentPage); ?> href="inbox.php">Inbox<?php if ($unreadCount > 0) { ?> <span class="badge"><?= $unreadCount ?></span><?php } ?></a></li>
 
 		<!-- navRight pushes this item and everything after it to the right side of the bar -->
 		<li class="navLi navRight"><a class="btn btnPrimary" href="new-post.php">New post</a></li>
@@ -53,3 +59,6 @@
 		</li>
 	</ul>
 </header>
+<?php if ($notice !== '') { ?>
+	<div class="page narrow"><p class="banner" role="status"><?= escape($notice) ?></p></div>
+<?php } ?>

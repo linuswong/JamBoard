@@ -18,11 +18,9 @@ function showEventFields(){
 	var eventFields = document.getElementById("eventFields");
 	var isEvent = document.getElementById("typeEvent").checked;
 
-	if(isEvent == true){
-		eventFields.style.display = "block";
-	}else{
-		eventFields.style.display = "none";
-	}
+	eventFields.hidden = !isEvent;
+	eventFields.style.display = isEvent ? "" : "none";
+	eventFields.disabled = !isEvent;
 
 	// Every <input> inside the event fieldset (date, time, place, spots)
 	var inputs = eventFields.getElementsByTagName("input");

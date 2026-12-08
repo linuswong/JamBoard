@@ -22,7 +22,7 @@ CSEN 161 group project.
 - Events with RSVP and a capacity cap (jam nights, open mics)
 - Simple inbox: contact requests, and campus email is revealed only after both sides accept
 
-**Data:** Jam Board uses PostgreSQL on Supabase for the shared database. The original SQLite setup is available for local development and importing existing records.
+**Data:** Jam Board stores all app data in one shared PostgreSQL database on Supabase.
 
 **Where XML fits:** an RSS feed per instrument ("new posts wanting a bassist") anyone can subscribe to.
 
@@ -38,7 +38,7 @@ We're working with KSCU, SCU's student radio station, to make this possible, and
 
 ## Current app
 
-The app supports Google sign-in for SCU accounts, PHP sessions, saved profiles and wanted posts, and a ranked home feed. The musician directory, public profiles, inbox, events, and RSS are planned features. The directory, public profile, and inbox pages are prototype screens.
+The app supports SCU Google sign-in, profiles and musician search, wanted and available posts, events with limited RSVPs, and a ranked home feed. The inbox handles contact requests and private messages. Sending a request approves contact from the sender's side. The recipient's acceptance opens the conversation and shows both people each other's campus email. Instrument RSS feeds are public and list wanted post titles.
 
 It has 8 pages, not the 9 in the proposal, because of what we decided after the wireframes:
 
@@ -49,53 +49,38 @@ It has 8 pages, not the 9 in the proposal, because of what we decided after the 
 | File | Page |
 | --- | --- |
 | `login.php` | Log in with your SCU account (no nav bar) |
-| `index.php` | Home feed with saved wanted posts, filters and match ranking |
+| `index.php` | Posts and events feed with filters, match ranking, and RSVP controls |
 | `musicians.php` | Browse musicians, with filters |
 | `profile.php` | One musician's profile, linked accounts, player, "Send a request" |
 | `edit-profile.php` | Set up or edit your name-linked profile and match preferences |
-| `new-post.php` | Publish a wanted post |
-| `post.php` | Read a saved wanted post |
+| `new-post.php` | Publish a wanted post, available post, or event |
+| `post.php` | Read a post, reply to its author, or RSVP to an event |
 | `inbox.php` | Requests (accept / decline) and messages |
+| `rss.php?instrument=bass` | Subscribe to wanted posts for an instrument |
 
 ## How to open it
 
 ### Join the existing team setup
 
-1. Clone the repository and check out the backend branch from the pull request, or pull `main` after it merges. Install PHP 8.2 or later with OpenSSL and `pdo_pgsql` enabled. Install [Composer](https://getcomposer.org/download/) and run `composer install` from the repository folder.
-2. Get the team’s `.env` file from the project owner through a secure file share. Place it in the repository folder next to `composer.json`. The file contains Jam Board’s OAuth credentials and the restricted database login. The shared schema is already set up, and the repository includes the public Supabase certificate.
-3. Start PHP with the Jam Board router:
+1. Clone the repository and install PHP 8.2 or later. Enable the `openssl` and `pdo_pgsql` extensions in `php.ini`.
+2. Get the team’s `.env` file from the project owner through a secure file share. Put it next to `router.php`. It contains the Google OAuth credentials and the restricted Supabase login. The team database is already set up.
+3. Run this command from the repository folder.
 
    ```powershell
    php -S localhost:8000 router.php
    ```
 
-4. Open `http://localhost:8000/login.php` and sign in with your own SCU Google account. Save a profile and publish a post with a clearly marked test title. A teammate should be able to see that post from their own local copy after refreshing. Both copies run on separate laptops and share the same Supabase database.
+4. Open `http://localhost:8000/login.php` and sign in with your SCU Google account.
 
-Git ignores the real `.env` file. For a new setup, use [`.env.example`](.env.example) as a template. Environment variables override values in `.env`. If you change the port, register the exact Google callback URL and update `JAMBOARD_GOOGLE_REDIRECT_URI` in your local configuration.
+On Windows you can also enable the extensions for a single run with `php -d extension=openssl -d extension=pdo_pgsql -S localhost:8000 router.php`. Git ignores the real `.env` file. PHP reads `KEY=value` lines, with double quotes around values containing spaces or semicolons. Environment variables take precedence.
 
-### Local PHP and Google sign-in
+### Set up your own credentials
 
-1. Install PHP 8.2 or newer with OpenSSL and the PDO driver for your database. Enable `pdo_pgsql` for Supabase or `pdo_sqlite` for local SQLite. Install [Composer](https://getcomposer.org/download/) and run `composer install` in this folder. On Windows you can enable installed extensions in `php.ini` or pass `-d extension=openssl -d extension=pdo_pgsql` when running PHP with Supabase.
-2. Set up a **Web application** OAuth client for Jam Board. Register `http://localhost:8000/auth-callback.php` as an authorized redirect URI. Configure the Google app audience so both SCU demo accounts can use the client. [Google OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect#setup)
-3. In the same terminal you will use to start PHP, set `JAMBOARD_GOOGLE_CLIENT_ID` and `JAMBOARD_GOOGLE_CLIENT_SECRET`. Keep the secret out of Git. If you change the local URL, set `JAMBOARD_GOOGLE_REDIRECT_URI` to the exact registered callback URL.
-4. Follow the Supabase setup below for the shared database. Run `php -S localhost:8000 router.php` and open `http://localhost:8000/login.php`. The router serves the app pages and static assets. With no `JAMBOARD_PG_DSN`, PHP uses SQLite and initializes it on first sign-in.
-
-To set the credentials for the current PowerShell session and start the demo server:
-
-```powershell
-$env:JAMBOARD_GOOGLE_CLIENT_ID = Read-Host 'Google OAuth client ID'
-$jamBoardClientSecret = Read-Host 'Google OAuth client secret' -AsSecureString
-$env:JAMBOARD_GOOGLE_CLIENT_SECRET = [System.Net.NetworkCredential]::new('', $jamBoardClientSecret).Password
-php -d extension=openssl -S localhost:8000 router.php
-```
-
-On Windows the database defaults to `%LOCALAPPDATA%\JamBoard\jamboard.sqlite`. On other systems it uses `$XDG_DATA_HOME/JamBoard/jamboard.sqlite` or `~/.local/share/JamBoard/jamboard.sqlite`. Set `JAMBOARD_DB_PATH` to use a different absolute path outside the served directory.
-
-On Windows, you can also keep the Google Web application credentials JSON at `%LOCALAPPDATA%\JamBoard\google-oauth.json`. Jam Board reads this file if neither credential environment variable is set. Set `JAMBOARD_GOOGLE_REDIRECT_URI` when running on a port other than 8000.
+Use [`.env.example`](.env.example) to create `.env`. Create a **Web application** OAuth client in Google Cloud and register `http://localhost:8000/auth-callback.php` as an authorized redirect URI. Set `JAMBOARD_GOOGLE_CLIENT_ID` and `JAMBOARD_GOOGLE_CLIENT_SECRET`. If you change the port, register the new callback URL and set `JAMBOARD_GOOGLE_REDIRECT_URI` to match. [Google OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect#setup)
 
 ### Supabase database setup
 
-1. For a new Supabase database, run [`app/schema.postgres.sql`](app/schema.postgres.sql) as the database owner. The private `jamboard` schema contains `users`, with instruments and genres stored in profile fields, and `wanted_posts`. PHP connects directly to PostgreSQL and handles SCU sign-in and sessions. Leave the schema out of the Data API’s exposed schemas.
+1. For a new Supabase database, run [`app/schema.postgres.sql`](app/schema.postgres.sql) followed by [`003-community.postgres.sql`](app/migrations/003-community.postgres.sql) as the database owner. The private `jamboard` schema stores profile fields in `users`, all feed types in `wanted_posts`, and RSVPs, requests, messages, and saves in their own tables. PHP connects directly to PostgreSQL and handles SCU sign-in and sessions. Leave the schema out of the Data API’s exposed schemas.
 2. Create a dedicated login role for the PHP app. Run the following SQL as the database owner. Set the role’s password with `\password jamboard_app` in `psql`, and store the password in your server environment or your team’s secret store.
 
    ```sql
@@ -103,32 +88,14 @@ On Windows, you can also keep the Google Web application credentials JSON at `%L
    GRANT USAGE ON SCHEMA jamboard TO jamboard_app;
    GRANT SELECT, INSERT, UPDATE ON jamboard.users TO jamboard_app;
    GRANT SELECT, INSERT ON jamboard.wanted_posts TO jamboard_app;
+   GRANT SELECT, INSERT, DELETE ON jamboard.event_rsvps, jamboard.saved_profiles TO jamboard_app;
+   GRANT SELECT, INSERT, UPDATE ON jamboard.contact_requests, jamboard.messages TO jamboard_app;
    GRANT USAGE ON ALL SEQUENCES IN SCHEMA jamboard TO jamboard_app;
    ```
 
 3. Choose a direct connection on IPv6 or the **Session pooler** on IPv4. Set `JAMBOARD_PG_DSN` to a PDO DSN such as `pgsql:host=POOLER_HOST;port=5432;dbname=postgres;sslmode=verify-full`. Jam Board uses the bundled Supabase CA certificate with Supabase hosts. A DSN can specify its own `sslrootcert` if needed. Set `JAMBOARD_PG_USER` to `jamboard_app` for a direct connection or `jamboard_app.PROJECT_REF` for the session pooler. Set `JAMBOARD_PG_PASSWORD` to the role’s password. [Supabase connection settings](https://supabase.com/docs/guides/database/connecting-to-postgres) · [PHP PostgreSQL DSN format](https://www.php.net/manual/en/ref.pdo-pgsql.connection.php)
 
-On a Windows laptop with an encrypted `supabase-runtime.clixml` configuration in the JamBoard data directory, load it and start PHP from the repository folder:
-
-```powershell
-$jamBoardDb = Import-Clixml "$env:LOCALAPPDATA\JamBoard\supabase-runtime.clixml"
-$env:JAMBOARD_PG_DSN = $jamBoardDb.dsn
-$env:JAMBOARD_PG_USER = $jamBoardDb.credential.UserName
-$env:JAMBOARD_PG_PASSWORD = $jamBoardDb.credential.GetNetworkCredential().Password
-php -d extension=openssl -d extension=pdo_pgsql -S localhost:8000 router.php
-```
-
-### Import an existing SQLite database
-
-Before switching the running app, use the database owner’s connection variables in a separate terminal. Stop writes to the SQLite instance and run the importer against a newly initialized, empty `jamboard` schema. PHP needs both PDO drivers for this one-time import.
-
-```powershell
-php -d extension=pdo_pgsql scripts/import-sqlite.php "$env:LOCALAPPDATA\JamBoard\jamboard.sqlite"
-```
-
-The import preserves account IDs, profile preferences, post authors, and timestamps. It copies data in one transaction and keeps the SQLite file available for rollback. Verify the reported row counts, restart PHP with the runtime role credentials, and sign back in.
-
-For a Supabase database that already has separate profile tables, back up the database and run [`002-profile-preferences.postgres.sql`](app/migrations/002-profile-preferences.postgres.sql) as the database owner during the app update. It copies and verifies the saved preferences before removing the old tables. Existing SQLite databases upgrade to the same layout on first use.
+For an existing Supabase database, apply [`002-profile-preferences.postgres.sql`](app/migrations/002-profile-preferences.postgres.sql) if it still has separate profile tables, then apply [`003-community.postgres.sql`](app/migrations/003-community.postgres.sql). Run migrations as the database owner before starting the new app version.
 
 ### Test the bassist matching flow
 
@@ -156,41 +123,41 @@ jamboard/
 
 - Same folders as class: `stylesheets/`, `scripts/`
 - Same nav structure: `ul#nav > li.navLi > a.navA`, with `.active` on the current page, in a shared `nav.php` pulled in with `include`
-- Forms post back to their own page with `$_SERVER['PHP_SELF']`, like `page2.php`, wrapped in `htmlspecialchars()` so nobody can inject code through the address bar
+- PHP forms use explicit routes, validate submitted fields on the server, and include a CSRF token for changes
 - Required fields use `required` and a red `*` (`<span class="red">`), like the contact form
 - The event fields are shown and hidden the same way `show()` works on the contact page: an `onclick`, `.checked`, and `style.display`
 - Scripts are linked at the end of `<body>`
 - The availability grid is a real `<table>`
-- Link fields use regex `pattern`s, like our regex validation exercises
+- Profile link fields accept HTTPS URLs and PHP checks the expected domain for each service
 - Class names use camelCase (`navLi`, `btnPrimary`, `cardTop`), like the class code
-
-Every file has comments explaining what each part does and who fills in what next.
 
 ## Notes for Arnon (CSS)
 
 `stylesheets/style.css` is my draft so the pages look like the wireframes. Change anything you want: colors, fonts, spacing. If the class names stay the same, the HTML doesn't need to change. The file is split into numbered sections (nav, buttons, forms, cards, each page) so it's easy to find things.
 
-## Notes for Linus (PHP)
+## How the backend works
 
-Every repeated item has a comment saying "repeats once per post" (or per musician, request and so on). That's where a `foreach` loop goes. The HTML inside stays the same.
+1. **Google identifies the user.** PHP exchanges the login code directly with Google over HTTPS, checks the identity claims, and only accepts SCU Workspace accounts. [Google’s server-side sign-in flow](https://developers.google.com/identity/openid-connect/openid-connect#obtainuserinfo)
+2. **A PHP session keeps the user signed in.** The browser cookie holds a session ID. PHP keeps the account ID and the form token on the server. Signed-in forms check the token before changing data.
+3. **Supabase stores app data.** PHP uses PDO to run parameterized SQL against PostgreSQL and renders the results into HTML. PHP ranks wanted posts by instrument, skill, and genre. PostgreSQL handles RSVP transactions so two people can’t take the same last spot.
 
 | Page | Form sends | Field names |
 | --- | --- | --- |
-| `index.php` | GET to itself | `type`, `instrument`, `genre`, `sort`, `page` |
-| `index.php` (RSVP button) | POST to `rsvp.php` | `post_id` |
-| `musicians.php` | GET to itself | `q`, `sort`, `instrument[]`, `genre[]`, `level`, `page` |
-| `profile.php` | POST to `send-request.php` | `to_id` |
-| `edit-profile.php` | POST to itself | `csrf`, `year`, `bio`, `instrument[]`, `level[]`, `genres[]` |
-| `new-post.php` | POST to itself | `csrf`, `title`, `instrument`, `min_level`, `genre`, `commitment`, `description` |
+| `index.php` | GET to itself | `type`, `instrument`, `genre`, `level`, `sort`, `page` |
+| RSVP controls | POST to `rsvp.php` | `post_id`, `action` (join / cancel) |
+| `musicians.php` | GET to itself | `q`, `sort`, `instrument[]`, `genre[]`, `level`, `free`, `saved`, `page` |
+| Profiles and posts | POST to `send-request.php` | `to_id`, optional `post_id` and `message` |
+| `profile.php` | POST to `save-musician.php` | `profile_id`, `action` (save / remove) |
+| `edit-profile.php` | POST to itself | `year`, `bio`, `instrument[]`, `level[]`, `genres[]`, `looking_for[]`, `free[]`, `commitment`, `links`, `photo`, `remove_photo` |
+| `new-post.php` | POST to itself | `type`, `title`, `instrument`, `min_level`, `genre`, `commitment`, `description`, `clip`, event fields |
 | `post.php` | GET | `id` |
 | `inbox.php` (requests) | POST to itself | `request_id`, `action` (accept / decline) |
 | `inbox.php` (message) | POST to itself | `conversation`, `text` |
 
-`nav.php` shows the signed-in account and sends sign-out through a protected POST. The RSVP, contact request, and inbox form routes above describe the prototype features.
+`nav.php` shows the signed-in account and counts unread messages and incoming requests. RSS shows titles and links to individual wanted posts. Post details and campus contact information require sign-in.
 
 ## Questions for our call
 
 - Are 8 pages right, or do we want a separate Events page back?
 - Are we OK with camelCase class names (matches the class code)?
-- Which database should we use when we deploy the site?
 - Who writes the 20–30 sample profiles?

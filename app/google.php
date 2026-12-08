@@ -1,27 +1,13 @@
 <?php
 declare(strict_types=1);
 
-use Firebase\JWT\JWK;
-use Firebase\JWT\JWT;
-
 require_once __DIR__ . '/session.php';
 
 function googleConfiguration(): ?array
 {
     $id = jamboardSetting('JAMBOARD_GOOGLE_CLIENT_ID');
     $secret = jamboardSetting('JAMBOARD_GOOGLE_CLIENT_SECRET');
-    if (!$id && !$secret) {
-        $dataDirectory = getenv('LOCALAPPDATA');
-        $credentialFile = $dataDirectory ? $dataDirectory . '/JamBoard/google-oauth.json' : '';
-        if ($credentialFile !== '' && is_readable($credentialFile)) {
-            $credentials = json_decode(file_get_contents($credentialFile) ?: '', true)['web'] ?? [];
-            if (is_array($credentials)) {
-                $id = inputText($credentials, 'client_id');
-                $secret = inputText($credentials, 'client_secret');
-            }
-        }
-    }
-    if (!$id || !$secret || !extension_loaded('openssl') || !is_file(__DIR__ . '/../vendor/autoload.php')) {
+    if (!$id || !$secret || !extension_loaded('openssl')) {
         return null;
     }
     return [
@@ -31,31 +17,34 @@ function googleConfiguration(): ?array
     ];
 }
 
-function fetchGoogleJson(string $url, array $form = []): array
+function googleIdentity(array $config, string $code, string $verifier, string $nonce): ?array
 {
-    $options = ['method' => 'GET', 'timeout' => 10, 'follow_location' => 0];
-    if ($form !== []) {
-        $options['method'] = 'POST';
-        $options['header'] = 'Content-Type: application/x-www-form-urlencoded';
-        $options['content'] = http_build_query($form, '', '&', PHP_QUERY_RFC3986);
-    }
-    $response = @file_get_contents($url, false, stream_context_create(['http' => $options]));
+    $form = $config + [
+        'code' => $code,
+        'code_verifier' => $verifier,
+        'grant_type' => 'authorization_code',
+    ];
+    $context = stream_context_create([
+        'http' => [
+            'method' => 'POST',
+            'header' => 'Content-Type: application/x-www-form-urlencoded',
+            'content' => http_build_query($form, '', '&', PHP_QUERY_RFC3986),
+            'timeout' => 10,
+            'follow_location' => 0,
+        ],
+        'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
+    ]);
+    $response = @file_get_contents('https://oauth2.googleapis.com/token', false, $context);
     if ($response === false) {
         throw new RuntimeException('Google did not return an authentication response.');
     }
-    return json_decode($response, true, 512, JSON_THROW_ON_ERROR);
-}
-
-function googleIdentity(string $idToken, array $keys, string $clientId, string $nonce): ?array
-{
-    require_once __DIR__ . '/../vendor/autoload.php';
-
-    // Google publishes RS256 keys over HTTPS. Check the signed claims before trusting the account.
-    $keys['keys'] = array_values(array_filter($keys['keys'], static fn(array $key): bool =>
-        $key['kty'] === 'RSA' && ($key['alg'] ?? 'RS256') === 'RS256'));
-    $claims = (array) JWT::decode($idToken, JWK::parseKeySet($keys, 'RS256'));
-
-    if (!in_array($claims['iss'] ?? '', ['accounts.google.com', 'https://accounts.google.com'], true)
+    // The ID token comes directly from Google's verified HTTPS endpoint during the code exchange.
+    $tokens = json_decode($response, true, 512, JSON_THROW_ON_ERROR);
+    $parts = explode('.', is_string($tokens['id_token'] ?? null) ? $tokens['id_token'] : '');
+    $payload = count($parts) === 3 ? base64_decode(strtr($parts[1], '-_', '+/'), true) : false;
+    $claims = $payload === false ? null : json_decode($payload, true, 512, JSON_THROW_ON_ERROR);
+    $clientId = $config['client_id'];
+    if (!is_array($claims) || !in_array($claims['iss'] ?? '', ['accounts.google.com', 'https://accounts.google.com'], true)
         || ($claims['aud'] ?? null) !== $clientId
         || ($claims['azp'] ?? $clientId) !== $clientId
         || !is_int($claims['exp'] ?? null) || $claims['exp'] <= time()

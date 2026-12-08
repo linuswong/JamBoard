@@ -1,157 +1,101 @@
 <?php
-require_once __DIR__ . '/app/session.php';
+declare(strict_types=1);
+require_once __DIR__ . '/app/people.php';
+
 $user = requireUser();
+$search = inputText($_GET, 'q');
+$sort = inputText($_GET, 'sort') === 'name' ? 'name' : 'newest';
+$instruments = selectedOptions($_GET['instrument'] ?? [], INSTRUMENTS);
+$genres = selectedOptions($_GET['genre'] ?? [], GENRES);
+$level = inputText($_GET, 'level');
+$times = availabilityOptions();
+$time = inputText($_GET, 'free');
+$savedOnly = inputText($_GET, 'saved') === '1';
+$level = isset(LEVELS[$level]) ? $level : '';
+$time = isset($times[$time]) ? $time : '';
+
+$musicians = [];
+foreach (musicianDirectory((int) $user['id'], $sort) as $person) {
+	$prefs = decodePreferences($person);
+	$skills = $instruments === [] ? $prefs['instruments'] : array_intersect_key($prefs['instruments'], array_flip($instruments));
+	if (($search !== '' && stripos($person['name'] . ' ' . $person['bio'], $search) === false)
+		|| ($instruments !== [] && $skills === [])
+		|| ($genres !== [] && !array_intersect($genres, $prefs['genres']))
+		|| ($level !== '' && !in_array($level, $skills, true))
+		|| ($time !== '' && !in_array($time, profileDetails($person)['free'], true))
+		|| ($savedOnly && !$person['saved'])) {
+		continue;
+	}
+	$person['summary'] = musicianSummary($prefs);
+	$musicians[] = $person;
+}
+$pageCount = max(1, (int) ceil(count($musicians) / 12));
+$page = min(requestId($_GET, 'page') ?? 1, $pageCount);
+$filters = array_filter(['q' => $search, 'sort' => $sort, 'instrument' => $instruments, 'genre' => $genres,
+	'level' => $level, 'free' => $time, 'saved' => $savedOnly ? '1' : '']);
 ?>
 <!DOCTYPE html>
-<!--
-	musicians.php: browse every SCU musician who finished their profile.
-
-	Left: a filter form. Right: one card per musician.
-	Sample cards for now; Linus loops over the users from the database later.
--->
 <html lang="en">
-	<head>
-		<meta charset="utf-8"/>
-		<meta name="viewport" content="width=device-width, initial-scale=1"/>
-		<title>Musicians | Jam Board</title>
-		<link rel="stylesheet" href="stylesheets/style.css"/>
-	</head>
-	<body>
-		<?php
-			$currentPage = "musicians";
-			include "nav.php";
-		?>
-
-		<main class="page">
-			<div class="pageHead">
-				<h1>Musicians at SCU</h1>
-				<!--
-					These two fields sit up here for the layout, but they still belong to the filter form below.
-					The form="musicianFilters" attribute links a field to a form by the form's id,
-					even when the field isn't inside the <form> tag.
-				-->
-				<div class="inlineFields">
-					<div class="field">
-						<label for="search">Search</label>
-						<input type="search" id="search" name="q" placeholder="Name or influence" form="musicianFilters"/>
-					</div>
-					<div class="field">
-						<label for="sort">Sort by</label>
-						<select id="sort" name="sort" form="musicianFilters">
-							<option value="newest">Newest</option>
-							<option value="name">Name (A to Z)</option>
-						</select>
-					</div>
+<head>
+	<meta charset="utf-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1"/>
+	<title>Musicians | Jam Board</title>
+	<link rel="stylesheet" href="stylesheets/style.css"/>
+</head>
+<body>
+	<?php $currentPage = 'musicians'; include 'nav.php'; ?>
+	<main class="page">
+		<div class="pageHead">
+			<h1>Musicians at SCU</h1>
+			<div class="inlineFields">
+				<div class="field"><label for="search">Search</label>
+					<input type="search" id="search" name="q" placeholder="Name or influence" value="<?= escape($search) ?>" form="musicianFilters"/></div>
+				<div class="field"><label for="sort">Sort by</label>
+					<select id="sort" name="sort" form="musicianFilters"><?php optionList(['newest' => 'Newest', 'name' => 'Name (A to Z)'], $sort); ?></select></div>
+			</div>
+		</div>
+		<div class="withSidebar">
+			<form id="musicianFilters" class="card sidebar" method="get" action="musicians.php">
+				<h2>Filters</h2>
+				<fieldset><legend>Instrument</legend>
+					<?php foreach (INSTRUMENTS as $value => $label) { ?>
+						<label class="check"><input type="checkbox" name="instrument[]" value="<?= $value ?>"<?= in_array($value, $instruments, true) ? ' checked' : '' ?>/> <?= escape($label) ?></label>
+					<?php } ?>
+				</fieldset>
+				<fieldset><legend>Genre</legend>
+					<?php foreach (GENRES as $value => $label) { ?>
+						<label class="check"><input type="checkbox" name="genre[]" value="<?= $value ?>"<?= in_array($value, $genres, true) ? ' checked' : '' ?>/> <?= escape($label) ?></label>
+					<?php } ?>
+				</fieldset>
+				<div class="field"><label for="level">Level</label>
+					<select id="level" name="level"><?php optionList(['' => 'Any level'] + LEVELS, $level); ?></select></div>
+				<div class="field"><label for="free">Availability</label>
+					<select id="free" name="free"><?php optionList(['' => 'Any time'] + $times, $time); ?></select></div>
+				<label class="check"><input type="checkbox" name="saved" value="1"<?= $savedOnly ? ' checked' : '' ?>/> Saved musicians</label>
+				<button class="btn btnPrimary" type="submit">Apply filters</button>
+			</form>
+			<section class="results" aria-label="Musicians">
+				<?php if ($musicians === []) { ?><p class="card">No musicians match these filters.</p><?php } ?>
+				<div class="cardGrid">
+					<?php foreach (array_slice($musicians, ($page - 1) * 12, 12) as $person) { ?>
+						<article class="card musicianCard">
+							<?php musicianAvatar($person, 'avatarLarge round'); ?>
+							<h3><?= escape($person['name']) ?></h3>
+							<p><?= escape($person['summary']) ?></p>
+							<a class="btn" href="profile.php?id=<?= (int) $person['id'] ?>">View profile</a>
+						</article>
+					<?php } ?>
 				</div>
-			</div>
-
-			<!-- withSidebar = two columns: filters on the left, results on the right (stacks on phones) -->
-			<div class="withSidebar">
-
-				<!--
-					method="get" so the filters show up in the address bar, like the home feed.
-					name="instrument[]" with [] means "more than one value allowed":
-					PHP receives every ticked box as an array in $_GET["instrument"].
-				-->
-				<form id="musicianFilters" class="card sidebar" method="get" action="musicians.php">
-					<h2>Filters</h2>
-
-					<fieldset>
-						<legend>Instrument</legend>
-						<label class="check"><input type="checkbox" name="instrument[]" value="guitar"/> Guitar</label>
-						<label class="check"><input type="checkbox" name="instrument[]" value="bass"/> Bass</label>
-						<label class="check"><input type="checkbox" name="instrument[]" value="drums"/> Drums</label>
-						<label class="check"><input type="checkbox" name="instrument[]" value="vocals"/> Vocals</label>
-						<label class="check"><input type="checkbox" name="instrument[]" value="keys"/> Keys</label>
-					</fieldset>
-
-					<fieldset>
-						<legend>Genre</legend>
-						<label class="check"><input type="checkbox" name="genre[]" value="blues"/> Blues</label>
-						<label class="check"><input type="checkbox" name="genre[]" value="rock"/> Rock</label>
-						<label class="check"><input type="checkbox" name="genre[]" value="jazz"/> Jazz</label>
-						<label class="check"><input type="checkbox" name="genre[]" value="indie"/> Indie</label>
-						<label class="check"><input type="checkbox" name="genre[]" value="funk"/> Funk</label>
-					</fieldset>
-
-					<!-- Radio buttons share one name, so only one can be picked (same as the class contact form) -->
-					<fieldset>
-						<legend>Level</legend>
-						<label class="check"><input type="radio" name="level" value="" checked/> Any</label>
-						<label class="check"><input type="radio" name="level" value="beginner"/> Beginner</label>
-						<label class="check"><input type="radio" name="level" value="intermediate"/> Intermediate</label>
-						<label class="check"><input type="radio" name="level" value="advanced"/> Advanced</label>
-					</fieldset>
-
-					<input class="btn btnPrimary" type="submit" value="Apply filters"/>
-				</form>
-
-				<section class="results" aria-label="Musicians">
-					<!-- cardGrid = cards that wrap onto new rows as the screen gets narrower -->
-					<div class="cardGrid">
-
-						<!-- MUSICIAN CARD (repeats once per musician) -->
-						<article class="card musicianCard">
-							<!-- Placeholder box with an X, like the wireframe. Becomes <img src="..." alt="Maya Chen"/> later. -->
-							<div class="imgPlaceholder" role="img" aria-label="Profile photo">Photo</div>
-							<h3>Maya Chen</h3>
-							<p>Drums, percussion</p>
-							<p class="muted">Advanced</p>
-							<a class="btn" href="profile.php?id=2">View profile</a>
-						</article>
-
-						<article class="card musicianCard">
-							<div class="imgPlaceholder" role="img" aria-label="Profile photo">Photo</div>
-							<h3>Diego Santos</h3>
-							<p>Vocals, acoustic guitar</p>
-							<p class="muted">Intermediate</p>
-							<a class="btn" href="profile.php?id=5">View profile</a>
-						</article>
-
-						<article class="card musicianCard">
-							<div class="imgPlaceholder" role="img" aria-label="Profile photo">Photo</div>
-							<h3>Priya Nair</h3>
-							<p>Keys, synth</p>
-							<p class="muted">Advanced</p>
-							<a class="btn" href="profile.php?id=6">View profile</a>
-						</article>
-
-						<article class="card musicianCard">
-							<div class="imgPlaceholder" role="img" aria-label="Profile photo">Photo</div>
-							<h3>Jordan Lee</h3>
-							<p>Bass</p>
-							<p class="muted">Beginner</p>
-							<a class="btn" href="profile.php?id=4">View profile</a>
-						</article>
-
-						<article class="card musicianCard">
-							<div class="imgPlaceholder" role="img" aria-label="Profile photo">Photo</div>
-							<h3>Sam Okafor</h3>
-							<p>Lead guitar</p>
-							<p class="muted">Advanced</p>
-							<a class="btn" href="profile.php?id=1">View profile</a>
-						</article>
-
-						<article class="card musicianCard">
-							<div class="imgPlaceholder" role="img" aria-label="Profile photo">Photo</div>
-							<h3>Lena Park</h3>
-							<p>Violin, vocals</p>
-							<p class="muted">Intermediate</p>
-							<a class="btn" href="profile.php?id=7">View profile</a>
-						</article>
-					</div>
-
-					<!-- Page numbers. Each link reloads the page with ?page=2 and so on. -->
+				<?php if ($pageCount > 1) { ?>
 					<nav class="pagination" aria-label="Pages">
-						<a class="btn active" aria-current="page" href="musicians.php?page=1">1</a>
-						<a class="btn" href="musicians.php?page=2">2</a>
-						<a class="btn" href="musicians.php?page=3">3</a>
-						<a class="btn" href="musicians.php?page=2">Next</a>
+						<?php if ($page > 1) { ?><a class="btn" href="musicians.php?<?= escape(http_build_query($filters + ['page' => $page - 1])) ?>">Previous</a><?php } ?>
+						<span>Page <?= $page ?> of <?= $pageCount ?></span>
+						<?php if ($page < $pageCount) { ?><a class="btn" href="musicians.php?<?= escape(http_build_query($filters + ['page' => $page + 1])) ?>">Next</a><?php } ?>
 					</nav>
-				</section>
-			</div>
-		</main>
-
-		<?php include "footer.php"; ?>
-	</body>
+				<?php } ?>
+			</section>
+		</div>
+	</main>
+	<?php include 'footer.php'; ?>
+</body>
 </html>

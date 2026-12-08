@@ -19,13 +19,7 @@ if ($attempt === null || $attempt['expires'] < time() || $code === ''
 }
 
 try {
-    $response = fetchGoogleJson('https://oauth2.googleapis.com/token', $config + [
-        'code' => $code,
-        'code_verifier' => $attempt['verifier'],
-        'grant_type' => 'authorization_code',
-    ]);
-    $keys = fetchGoogleJson('https://www.googleapis.com/oauth2/v3/certs');
-    $identity = googleIdentity(inputText($response, 'id_token'), $keys, $config['client_id'], $attempt['nonce']);
+    $identity = googleIdentity($config, $code, $attempt['verifier'], $attempt['nonce']);
     if ($identity === null) {
         redirectTo('login.php?error=scu');
     }
